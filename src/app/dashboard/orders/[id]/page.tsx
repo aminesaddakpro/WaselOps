@@ -102,6 +102,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 orderId={order.id}
                 status={order.status}
                 canWrite={canWrite}
+                canCorrect={can(ctx, "orders:correct")}
+                remitted={Boolean(order.codRemittance)}
                 carrierRemitsCod={order.deliveryConfig?.remitsCod ?? false}
               />
             </CardContent>

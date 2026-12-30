@@ -58,8 +58,8 @@ describe("quota period", () => {
   });
 
   it("renews every month, also for a subscription started long ago", () => {
-    expect(currentPeriod({ currentPeriodStart: at("2025-11-15") }, at("2026-03-10"))).toEqual({ start: at("2026-02-15"), end: at("2026-03-15") });
-    expect(currentPeriod({ currentPeriodStart: at("2026-01-31") }, at("2026-03-01"))).toEqual({ start: at("2026-02-28"), end: at("2026-03-31") });
+    expect(currentPeriod({ quotaStartedAt: at("2025-11-15") }, at("2026-03-10"))).toEqual({ start: at("2026-02-15"), end: at("2026-03-15") });
+    expect(currentPeriod({ quotaStartedAt: at("2026-01-31") }, at("2026-03-01"))).toEqual({ start: at("2026-02-28"), end: at("2026-03-31") });
   });
 });
 

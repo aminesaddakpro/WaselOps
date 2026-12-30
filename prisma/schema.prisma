@@ -126,8 +126,21 @@ model Business {
   authTokens      AuthToken[]
   stockMovements  StockMovement[]
   codRemittances  CodRemittance[]
+  deletedOrders   DeletedOrder[]
 
   @@index([isSuspended])
+}
+
+/// Trace of a deleted order, so that it still counts in the monthly quota.
+model DeletedOrder {
+  id             String   @id @default(cuid())
+  businessId     String
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  reference      String
+  orderCreatedAt DateTime
+  deletedAt      DateTime @default(now())
+
+  @@index([businessId, orderCreatedAt])
 }
 
 enum Role {
@@ -201,6 +214,8 @@ model Subscription {
   billingCycle       BillingCycle       @default(MONTHLY)
   currentPeriodStart DateTime           @default(now())
   currentPeriodEnd   DateTime
+  /// Start of the monthly order quota. Never moves when the plan changes.
+  quotaStartedAt     DateTime           @default(now())
   cancelAtPeriodEnd  Boolean            @default(false)
   canceledAt         DateTime?
   provider           String             @default("TEST")

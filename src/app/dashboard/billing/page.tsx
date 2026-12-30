@@ -57,13 +57,15 @@ export default async function BillingPage() {
 
       <div className="mb-4">
         <InfoBanner
-          tone={mode.mode === "test" ? "warning" : "info"}
+          tone={mode.mode === "live" ? "info" : "warning"}
           title={mode.label}
           icon={<AlertTriangle className="size-4" />}
         >
           {mode.mode === "test"
             ? "Aucune passerelle de paiement réelle n'est configurée. Les changements de plan créent des paiements de TEST clairement identifiés — aucun montant n'est débité."
-            : "Passerelle de paiement active : les changements de plan passent par le prestataire."}
+            : mode.mode === "closed"
+              ? "Le paiement en ligne n'est pas encore disponible : seul le plan gratuit peut être choisi. Contactez le support pour un plan payant."
+              : "Passerelle de paiement active : les changements de plan passent par le prestataire."}
         </InfoBanner>
       </div>
 
@@ -78,7 +80,9 @@ export default async function BillingPage() {
                   : subscription
                   ? subscription.cancelAtPeriodEnd
                     ? `Renouvellement annulé — actif jusqu'au ${formatDate(subscription.currentPeriodEnd)}`
-                    : `Renouvellement le ${formatDate(subscription.currentPeriodEnd)}`
+                    : mode.mode === "live"
+                      ? `Renouvellement le ${formatDate(subscription.currentPeriodEnd)}`
+                      : `Actif jusqu'au ${formatDate(subscription.currentPeriodEnd)}, sans renouvellement automatique`
                   : "Aucun abonnement actif"}
               </CardDescription>
             </div>

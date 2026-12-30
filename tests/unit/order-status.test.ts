@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canTransition, nextStatuses, ORDER_STATUS_META, shipmentStatusForOrder } from "@/lib/domain/order-status";
+import { canTransition, isCorrection, nextStatuses, ORDER_STATUS_META, shipmentStatusForOrder } from "@/lib/domain/order-status";
 
 describe("order status transitions", () => {
   it("allows the confirmation flow", () => {
@@ -21,7 +21,7 @@ describe("order status transitions", () => {
     expect(canTransition("NEW", "DELIVERED")).toBe(false);
     expect(canTransition("NEW", "SHIPPED")).toBe(false);
     expect(canTransition("CONFIRMED", "DELIVERED")).toBe(false);
-    expect(canTransition("DELIVERED", "RETURNED")).toBe(false);
+    expect(canTransition("DELIVERED", "NEW")).toBe(false);
   });
 
   it("blocks same-state transitions", () => {
@@ -41,7 +41,9 @@ describe("order status transitions", () => {
   });
 
   it("returns a closed set of next statuses", () => {
-    expect(nextStatuses("DELIVERED")).toEqual([]);
+    expect(nextStatuses("DELIVERED")).toEqual(["RETURNED", "OUT_FOR_DELIVERY"]);
+    expect(isCorrection("DELIVERED", "OUT_FOR_DELIVERY")).toBe(true);
+    expect(isCorrection("DELIVERED", "RETURNED")).toBe(false);
     expect(nextStatuses("OUT_FOR_DELIVERY").sort()).toEqual(
       ["DELIVERED", "RETURNED", "FAILED_DELIVERY", "IN_TRANSIT"].sort(),
     );

@@ -38,7 +38,8 @@ export function PlanSwitcher({
   cancelAtPeriodEnd: boolean;
   /** Already formatted. */
   periodEnd: string | null;
-  mode: "test" | "live";
+  /** "closed": no payment is possible, paid plans cannot be chosen. */
+  mode: "test" | "live" | "closed";
 }) {
   const { busy, run } = useAction();
   const [cycle, setCycle] = React.useState<Cycle>(currentCycle);
@@ -72,6 +73,7 @@ export function PlanSwitcher({
           const isPlan = p.code === currentCode;
           // Same plan, other billing period: still a real change for a paid plan.
           const isCurrent = isPlan && (p.priceMonthly === 0 || cycle === currentCycle);
+          const isClosed = !isCurrent && mode === "closed" && p.priceMonthly > 0;
           return (
             <Card key={p.code} className={cn("relative flex flex-col", isPlan && "border-[var(--brand)] ring-1 ring-[var(--brand)]/25")}>
               {isPlan ? (
@@ -104,8 +106,8 @@ export function PlanSwitcher({
                     </li>
                   ))}
                 </ul>
-                <Button className="w-full" variant={isCurrent ? "secondary" : "primary"} disabled={isCurrent} onClick={() => setChoosing(p)}>
-                  {isCurrent ? "Plan actuel" : isPlan ? `Passer en ${cycle === "ANNUAL" ? "annuel" : "mensuel"}` : "Choisir ce plan"}
+                <Button className="w-full" variant={isCurrent ? "secondary" : "primary"} disabled={isCurrent || isClosed} onClick={() => setChoosing(p)}>
+                  {isCurrent ? "Plan actuel" : isClosed ? "Bientôt disponible" : isPlan ? `Passer en ${cycle === "ANNUAL" ? "annuel" : "mensuel"}` : "Choisir ce plan"}
                 </Button>
               </CardContent>
             </Card>
@@ -137,7 +139,9 @@ export function PlanSwitcher({
             <DialogDescription>
               {mode === "test"
                 ? "Mode test : le changement est immédiat et une facture de TEST est créée si le plan est payant. Aucune carte n'est débitée."
-                : "Vous serez redirigé vers la passerelle de paiement pour régler le changement de plan."}
+                : mode === "closed"
+                  ? "Le changement est immédiat."
+                  : "Vous serez redirigé vers la passerelle de paiement pour régler le changement de plan."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -151,7 +155,7 @@ export function PlanSwitcher({
                 setChoosing(null);
               }}
             >
-              {mode === "test" ? "Confirmer (mode test)" : "Continuer vers le paiement"}
+              {mode === "test" ? "Confirmer (mode test)" : mode === "closed" ? "Confirmer" : "Continuer vers le paiement"}
             </Button>
           </DialogFooter>
         </DialogContent>

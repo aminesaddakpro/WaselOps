@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { requirePermissionApi, type AuthContext } from "@/lib/auth/context";
+import { can, requirePermissionApi, type AuthContext } from "@/lib/auth/context";
 import { isConfirmationStatus, isOrderStatus } from "@/lib/domain/order-status";
 import {
   addOrderNote,
@@ -110,7 +110,13 @@ export async function changeStatusAction(orderId: string, status: string, note?:
   const ctx = await requirePermissionApi("orders:write");
   if (!isOrderStatus(status)) return { ok: false, message: "Statut inconnu." };
   try {
-    await changeOrderStatus({ ...actor(ctx), orderId, toStatus: status, note: note?.trim().slice(0, 500) || undefined });
+    await changeOrderStatus({
+      ...actor(ctx),
+      orderId,
+      toStatus: status,
+      note: note?.trim().slice(0, 500) || undefined,
+      allowCorrection: can(ctx, "orders:correct"),
+    });
     refreshOrders();
     return { ok: true, message: "Statut mis à jour." };
   } catch (error) {
