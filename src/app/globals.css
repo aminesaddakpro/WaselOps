@@ -1,0 +1,282 @@
+@import "tailwindcss";
+
+/* ===========================================================================
+   WaselOps design system
+   Deep navy authority + electric blue action + cyan signal.
+   One radius scale, one elevation scale, one type scale.
+   =========================================================================== */
+
+@theme {
+  /* Brand */
+  --color-navy-950: #070f1e;
+  --color-navy-900: #0b1a30;
+  --color-navy-800: #122640;
+  --color-navy-700: #1b3355;
+  --color-navy-600: #24446e;
+
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe7fe;
+  --color-brand-200: #bfd3fe;
+  --color-brand-300: #93b4fd;
+  --color-brand-400: #608cfa;
+  --color-brand-500: #3b68f6;
+  --color-brand-600: #2549eb;
+  --color-brand-700: #1d38d8;
+  --color-brand-800: #1e30af;
+  --color-brand-900: #1e2e8a;
+
+  --color-cyan-400: #22d3ee;
+  --color-cyan-500: #06b6d4;
+  --color-cyan-600: #0891b2;
+
+  /* Neutrals — warm-leaning grey so the UI does not read as default Tailwind slate */
+  --color-ink-50: #f7f8fa;
+  --color-ink-100: #eef0f4;
+  --color-ink-200: #dfe3ea;
+  --color-ink-300: #c4cbd6;
+  --color-ink-400: #97a1b1;
+  --color-ink-500: #6b7789;
+  --color-ink-600: #4d5768;
+  --color-ink-700: #38414f;
+  --color-ink-800: #232a35;
+  --color-ink-900: #141a22;
+
+  --color-success-50: #ecfdf5;
+  --color-success-100: #d1fae5;
+  --color-success-500: #10b981;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-display), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --shadow-raised: 0 4px 8px -2px rgba(16, 24, 40, 0.08), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+  --shadow-overlay: 0 20px 40px -12px rgba(11, 26, 48, 0.22), 0 4px 12px -4px rgba(11, 26, 48, 0.1);
+}
+
+:root {
+  --background: #f5f7fa;
+  --surface: #ffffff;
+  --surface-muted: #f7f8fa;
+  --border: #e3e7ee;
+  --border-strong: #cfd6e1;
+  --foreground: #141a22;
+  --foreground-muted: #6b7789;
+  --brand: #2549eb;
+  --brand-foreground: #ffffff;
+  --ring: #3b68f6;
+}
+
+@media screen {
+.dark {
+  --background: #070f1e;
+  --surface: #0d1a2d;
+  --surface-muted: #112138;
+  --border: #1e3252;
+  --border-strong: #2b4468;
+  --foreground: #e8edf5;
+  --foreground-muted: #93a2b8;
+  --brand: #608cfa;
+  --brand-foreground: #06122a;
+  --ring: #93b4fd;
+  color-scheme: dark;
+
+  /* The palette is mirrored: 50 is still "a hint of colour behind text", 700 still "text on it". */
+  --color-ink-50: #0f1d31;
+  --color-ink-100: #182942;
+  --color-ink-200: #243a5a;
+  --color-ink-300: #3a5275;
+  --color-ink-400: #7c8ca5;
+  --color-ink-500: #93a2b8;
+  --color-ink-600: #b3bfd1;
+  --color-ink-700: #ccd5e2;
+  --color-ink-800: #e2e8f1;
+  --color-ink-900: #f2f5f9;
+  --color-navy-900: #24446e;
+  --color-navy-800: #1b3355;
+  --color-brand-50: #12254a;
+  --color-brand-100: #17305f;
+  --color-brand-200: #21458a;
+  --color-brand-600: #5b86f8;
+  --color-brand-700: #a9c3fe;
+  --color-brand-800: #c3d5fe;
+  --color-brand-900: #dbe7fe;
+  --color-cyan-700: #67e8f9;
+  --color-indigo-50: #1b1f45;
+  --color-indigo-200: #343a7a;
+  --color-indigo-700: #b4bcfe;
+  --color-success-50: #0b2a25;
+  --color-success-100: #11443a;
+  --color-success-600: #17ae7a;
+  --color-success-700: #6ee7b7;
+  --color-warning-50: #2c220f;
+  --color-warning-100: #4a3a13;
+  --color-warning-600: #f0a020;
+  --color-warning-700: #fcd34d;
+  --color-danger-50: #331519;
+  --color-danger-100: #55222a;
+  --color-danger-600: #ef5a5a;
+  --color-danger-700: #fca5a5;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-raised: 0 4px 10px -2px rgba(0, 0, 0, 0.45);
+  --shadow-overlay: 0 20px 44px -10px rgba(0, 0, 0, 0.65);
+}
+}
+
+/* In a layer: outside of one this would beat every border-* utility. */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  /* Grid tracks grow to their content's min width by default, which lets a wide table push the
+     whole page sideways on a phone. Let children shrink; tables scroll inside their own box. */
+  .grid > * {
+    min-width: 0;
+  }
+  td .font-mono {
+    white-space: nowrap;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+}
+
+/* In the base layer, so controls that draw their own focus ring can turn this one off. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Tabular numbers everywhere money or counts appear */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thin, quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+/* RTL support: the layout uses logical properties, these are the few exceptions */
+[dir="rtl"] .flip-rtl {
+  transform: scaleX(-1);
+}
+
+/* Utility layers */
+@layer utilities {
+  .surface {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .text-muted {
+    color: var(--foreground-muted);
+  }
+  .hairline {
+    border-color: var(--border);
+  }
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--border) 60%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--border) 60%, transparent) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  .enter {
+    animation: enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .enter-2 {
+    animation: enter 520ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  }
+  .enter-3 {
+    animation: enter 620ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-muted);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--border) 55%, transparent), transparent);
+  animation: shimmer 1.6s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

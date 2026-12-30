@@ -1,0 +1,35 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+playwright-report/
+test-results/
+.turbo/
+
+# Env
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Local Postgres data (scripts/local-postgres.ts)
+.pgdata/
+.taste-skill/
+
+# Written by the app in development: emails and uploaded images
+.mail-outbox/
+.uploads/
+
+# Screenshots from scripts/visual-check.ts
+shots/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+next-env.d.ts
+tsconfig.tsbuildinfo
