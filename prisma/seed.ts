@@ -216,6 +216,7 @@ async function seedBusiness(input: {
       billingCycle: "MONTHLY",
       currentPeriodStart: new Date(Date.now() - 12 * 86400000),
       currentPeriodEnd: periodEnd,
+      quotaStartedAt: new Date(Date.now() - 12 * 86400000),
     },
   });
 

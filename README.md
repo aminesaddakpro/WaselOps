@@ -75,7 +75,7 @@ Every variable is described in [.env.example](.env.example). The optional integr
 | Email (SMTP) | Messages are written to `.mail-outbox/` |
 | Images (Cloudinary) | Files are stored in `.uploads/`, for development only |
 | WhatsApp, SMS | The agent sends the message from their own phone |
-| Payment | Test mode: no money moves |
+| Payment | Development: test mode, no money moves. Production: paid plans are refused |
 
 ## Older local databases and Arabic text
 
@@ -103,5 +103,8 @@ The original is kept as `waselops_win1252_backup`.
 - The rate limiter (`src/lib/rate-limit.ts`) lives in memory, so it suits a single server. Move it to Redis before
   running several.
 - There is no live payment gateway. Connect one in `src/lib/integrations/payments.ts` before charging customers.
+  Until then a production server only accepts the free plan. `ALLOW_TEST_BILLING="true"` lifts this for a demonstration.
+- A paid plan falls back to the free one three days after `currentPeriodEnd`. The gateway webhook must move that date
+  forward at each renewal.
 - Order and user limits are enforced per plan. The feature lists shown on the pricing page are not: every plan can
   use every feature.

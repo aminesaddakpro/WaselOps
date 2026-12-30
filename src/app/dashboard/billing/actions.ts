@@ -28,6 +28,13 @@ export async function changePlanAction(planCode: string, cycle: "MONTHLY" | "ANN
   const subscription = await prisma.subscription.findUnique({ where: { businessId: ctx.business.id } });
   if (!subscription) return { ok: false, message: "Abonnement introuvable." };
 
+  const isCurrentPlan = subscription.planId === plan.id;
+  const isPaid = plan.priceMonthly > 0 || plan.priceYearly > 0;
+  if (!plan.isPublic && !isCurrentPlan) return { ok: false, message: "Plan indisponible." };
+  if (isCurrentPlan && (!isPaid || (cycle === subscription.billingCycle && subscription.currentPeriodEnd > new Date()))) {
+    return { ok: false, message: `Le plan ${plan.name} est déjà actif.` };
+  }
+
   const amount = cycle === "ANNUAL" ? plan.priceYearly : plan.priceMonthly;
   const adapter = getPaymentAdapter();
   const mode = billingMode();
@@ -54,6 +61,10 @@ export async function changePlanAction(planCode: string, cycle: "MONTHLY" | "ANN
     }
   }
 
+  if (mode.mode === "closed" && isPaid) {
+    return { ok: false, message: "Le paiement en ligne n'est pas encore disponible. Contactez le support pour changer de plan." };
+  }
+
   const members = await prisma.businessMember.count({ where: { businessId: ctx.business.id, isActive: true } });
   if (!isUnlimited(plan.memberLimit) && members > plan.memberLimit) {
     return {
@@ -72,6 +83,7 @@ export async function changePlanAction(planCode: string, cycle: "MONTHLY" | "ANN
         planId: plan.id,
         billingCycle: cycle,
         status: "ACTIVE",
+        // The billing period starts again, the monthly order quota does not (`quotaStartedAt`).
         currentPeriodStart: now,
         currentPeriodEnd: periodEnd,
         cancelAtPeriodEnd: false,

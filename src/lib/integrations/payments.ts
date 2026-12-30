@@ -1,5 +1,5 @@
 import "server-only";
-import { integrations } from "@/lib/env";
+import { allowTestBilling, integrations, isProd } from "@/lib/env";
 
 /**
  * PAYMENT PROVIDER ABSTRACTION
@@ -97,9 +97,15 @@ export function getPaymentAdapter(): PaymentAdapter {
   return adapters.get(key) ?? adapters.get("TEST")!;
 }
 
-export function billingMode(): { mode: "test" | "live"; label: string; provider: string } {
+export type BillingMode = "test" | "live" | "closed";
+
+/**
+ * "closed": a production server without a gateway. Test mode would give paid plans for free there,
+ * so only the free plan can be chosen.
+ */
+export function billingMode(): { mode: BillingMode; label: string; provider: string } {
   const adapter = getPaymentAdapter();
-  return adapter.isConfigured() && adapter.key === "LIVE"
-    ? { mode: "live", label: "Paiement réel", provider: adapter.name }
-    : { mode: "test", label: "Mode test", provider: adapter.name };
+  if (adapter.isConfigured() && adapter.key === "LIVE") return { mode: "live", label: "Paiement réel", provider: adapter.name };
+  if (isProd && !allowTestBilling) return { mode: "closed", label: "Paiement non disponible", provider: adapter.name };
+  return { mode: "test", label: "Mode test", provider: adapter.name };
 }

@@ -7,14 +7,50 @@ export function cn(...inputs: ClassValue[]) {
 
 // Dates are formatted with fixed French month names rather than Intl: ICU data can differ
 // between the Node server and the browser, which causes React hydration mismatches.
-// Times are rendered in the business timezone (Africa/Casablanca, UTC+1) for consistency.
+// Times are rendered in the business timezone (Africa/Casablanca) for consistency.
 export const APP_TIME_ZONE = "Africa/Casablanca";
-const TZ_OFFSET_MINUTES = 60; // Africa/Casablanca is UTC+1 with no DST since 2018
+
+/**
+ * Clock changes in Morocco: the instant (UTC) and the offset in minutes from then on. Morocco was on
+ * UTC+1 except during Ramadan, and went back to GMT for good on 20 September 2026. A fixed list rather
+ * than Intl: an older browser does not know the 2026 change and would disagree with the server. If
+ * the law changes again, add a line at the end.
+ */
+const CASABLANCA_CLOCK: [instant: number, offsetMinutes: number][] = (
+  [
+    ["2018-06-17T02:00Z", 60],
+    ["2019-05-05T02:00Z", 0],
+    ["2019-06-09T02:00Z", 60],
+    ["2020-04-19T02:00Z", 0],
+    ["2020-05-31T02:00Z", 60],
+    ["2021-04-11T02:00Z", 0],
+    ["2021-05-16T02:00Z", 60],
+    ["2022-03-27T02:00Z", 0],
+    ["2022-05-08T02:00Z", 60],
+    ["2023-03-19T02:00Z", 0],
+    ["2023-04-23T02:00Z", 60],
+    ["2024-03-10T02:00Z", 0],
+    ["2024-04-14T02:00Z", 60],
+    ["2025-02-23T02:00Z", 0],
+    ["2025-04-06T02:00Z", 60],
+    ["2026-02-15T02:00Z", 0],
+    ["2026-03-22T02:00Z", 60],
+    ["2026-09-20T01:00Z", 0],
+  ] as [string, number][]
+).map(([at, offset]) => [Date.parse(at), offset]);
+
+/** Milliseconds to add to a UTC instant to read the clock in Casablanca. */
+function casablancaOffset(time: number): number {
+  for (let i = CASABLANCA_CLOCK.length - 1; i >= 0; i--) {
+    if (time >= CASABLANCA_CLOCK[i][0]) return CASABLANCA_CLOCK[i][1] * 60_000;
+  }
+  return 0;
+}
 
 const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
 function toLocalParts(date: Date): { day: string; month: string; year: number; hours: string; minutes: string } {
-  const shifted = new Date(date.getTime() + TZ_OFFSET_MINUTES * 60_000);
+  const shifted = new Date(date.getTime() + casablancaOffset(date.getTime()));
   return {
     day: String(shifted.getUTCDate()).padStart(2, "0"),
     month: MONTHS_SHORT[shifted.getUTCMonth()] ?? "",
@@ -94,7 +130,7 @@ export function addDays(d: Date, days: number): Date {
 
 /** Calendar day ("2026-12-29") of an instant in the business timezone, whatever the server's zone. */
 export function businessDayKey(d: Date): string {
-  return new Date(d.getTime() + TZ_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
+  return new Date(d.getTime() + casablancaOffset(d.getTime())).toISOString().slice(0, 10);
 }
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -104,13 +140,15 @@ export function businessDayStart(key: string): Date | null {
   if (!DAY_KEY.test(key)) return null;
   const d = new Date(`${key}T00:00:00.000Z`);
   if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== key) return null;
-  return new Date(d.getTime() - TZ_OFFSET_MINUTES * 60_000);
+  // Clocks change between 1 and 3 in the morning, never at midnight: one hour before is always enough.
+  return new Date(d.getTime() - casablancaOffset(d.getTime() - 3_600_000));
 }
 
 /** Last millisecond of a business day, or null when the key is invalid. */
 export function businessDayEnd(key: string): Date | null {
-  const start = businessDayStart(key);
-  return start ? new Date(start.getTime() + 86_400_000 - 1) : null;
+  if (!businessDayStart(key)) return null;
+  // Not "start + 24 hours": the day of a clock change lasts 23 or 25 hours.
+  return new Date(businessDayStart(shiftDayKey(key, 1))!.getTime() - 1);
 }
 
 /** Shift a day key by whole days. */

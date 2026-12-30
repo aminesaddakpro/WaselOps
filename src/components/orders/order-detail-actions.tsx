@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAction } from "@/components/use-action";
 import { useCurrency } from "@/components/currency";
-import { CONFIRMATION_META, nextStatuses, ORDER_STATUS_META, SHIPMENT_STATUS_META } from "@/lib/domain/order-status";
+import { CONFIRMATION_META, isCorrection, nextStatuses, ORDER_STATUS_META, SHIPMENT_STATUS_META } from "@/lib/domain/order-status";
 import { moneyToInput } from "@/lib/money";
 import { businessDayKey, cn, shiftDayKey } from "@/lib/utils";
 import {
@@ -32,46 +32,64 @@ export function StatusActions({
   orderId,
   status,
   canWrite,
+  canCorrect,
+  remitted,
   carrierRemitsCod,
 }: {
   orderId: string;
   status: OrderStatus;
   canWrite: boolean;
+  /** May undo a delivery recorded by mistake. */
+  canCorrect: boolean;
+  /** The cash of this order is part of a carrier payout. */
+  remitted: boolean;
   carrierRemitsCod: boolean;
 }) {
   const { busy, run } = useAction();
   const [target, setTarget] = React.useState<OrderStatus | null>(null);
   const [note, setNote] = React.useState("");
-  const options = nextStatuses(status);
+  const options = nextStatuses(status).filter((s) => canCorrect || !isCorrection(status, s));
+  const correcting = target !== null && isCorrection(status, target);
 
   if (!canWrite) return <p className="text-[12.5px] text-[var(--foreground-muted)]">Votre rôle ne permet pas de changer le statut.</p>;
+  if (status === "DELIVERED" && remitted) {
+    return (
+      <p className="text-[12.5px] text-[var(--foreground-muted)]">
+        Cette commande fait partie d&apos;un versement transporteur. Annulez d&apos;abord le versement pour changer son statut.
+      </p>
+    );
+  }
   if (options.length === 0) {
     return <p className="text-[12.5px] text-[var(--foreground-muted)]">Cette commande est terminée, aucun statut suivant.</p>;
   }
 
-  const consequence =
-    target === "DELIVERED"
-      ? carrierRemitsCod
-        ? "Le COD passera dans « à recevoir » jusqu'au versement du transporteur."
-        : "Le COD sera compté comme encaissé dans vos finances."
-      : target === "RETURNED" || target === "CANCELLED"
-        ? "Les articles seront remis en stock."
-        : "Le changement sera ajouté à l'historique de la commande.";
+  const consequence = correcting
+    ? "La livraison sera annulée : son encaissement et son coût seront retirés de vos finances."
+    : status === "DELIVERED" && target === "RETURNED"
+      ? "Les articles seront remis en stock et l'encaissement sera retiré de vos finances."
+      : target === "DELIVERED"
+        ? carrierRemitsCod
+          ? "Le COD passera dans « à recevoir » jusqu'au versement du transporteur."
+          : "Le COD sera compté comme encaissé dans vos finances."
+        : target === "RETURNED" || target === "CANCELLED"
+          ? "Les articles seront remis en stock."
+          : "Le changement sera ajouté à l'historique de la commande.";
 
   return (
     <>
       <div className="flex flex-wrap gap-2">
         {options.map((s, i) => {
           const negative = ORDER_STATUS_META[s].group === "closed-negative";
+          const correction = isCorrection(status, s);
           return (
             <Button
               key={s}
               size="sm"
-              variant={negative || i > 0 ? "secondary" : "primary"}
+              variant={negative || correction || i > 0 ? "secondary" : "primary"}
               className={negative ? "text-danger-600" : undefined}
               onClick={() => setTarget(s)}
             >
-              <ArrowRight className="size-3.5 flip-rtl" /> {ORDER_STATUS_META[s].label}
+              <ArrowRight className="size-3.5 flip-rtl" /> {correction ? "Annuler la livraison" : ORDER_STATUS_META[s].label}
             </Button>
           );
         })}
@@ -80,17 +98,19 @@ export function StatusActions({
       <Dialog open={Boolean(target)} onOpenChange={(v) => !v && setTarget(null)}>
         <DialogContent size="sm">
           <DialogHeader>
-            <DialogTitle>Passer au statut « {target ? ORDER_STATUS_META[target].label : ""} »</DialogTitle>
+            <DialogTitle>
+              {correcting ? "Annuler la livraison ?" : `Passer au statut « ${target ? ORDER_STATUS_META[target].label : ""} »`}
+            </DialogTitle>
             <DialogDescription>{consequence}</DialogDescription>
           </DialogHeader>
           <DialogBody>
-            <Field label="Note (facultatif)" htmlFor="statusNote">
+            <Field label={correcting ? "Motif" : "Note (facultatif)"} htmlFor="statusNote" required={correcting}>
               <Textarea
                 id="statusNote"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
-                placeholder="Ex. Client absent, colis à représenter demain"
+                placeholder={correcting ? "Ex. Statut choisi par erreur" : "Ex. Client absent, colis à représenter demain"}
               />
             </Field>
           </DialogBody>
@@ -100,6 +120,7 @@ export function StatusActions({
             </Button>
             <Button
               loading={busy === "status"}
+              disabled={correcting && !note.trim()}
               onClick={async () => {
                 if (target && (await run("status", () => changeStatusAction(orderId, target, note)))) {
                   setTarget(null);

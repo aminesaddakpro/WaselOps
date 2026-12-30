@@ -34,32 +34,41 @@ export function addMonths(date: Date, months: number): Date {
 
 /**
  * The current quota month. Limits are "orders per month", so the window always lasts one month and
- * rolls forward from the subscription date, for annual plans too. Reading the stored period directly
- * would freeze a shop at last month's count, or give an annual plan a single monthly quota per year.
+ * rolls forward from the day the shop subscribed, for annual plans too. The billing period is not used:
+ * it starts again when the plan changes, which would give a new quota at every change.
  */
-export function currentPeriod(subscription: { currentPeriodStart: Date } | null, now = new Date()) {
-  const anchor = subscription?.currentPeriodStart ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+export function currentPeriod(subscription: { quotaStartedAt: Date } | null, now = new Date()) {
+  const anchor = subscription?.quotaStartedAt ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   let months = (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + (now.getUTCMonth() - anchor.getUTCMonth());
   if (addMonths(anchor, months) > now) months -= 1;
   months = Math.max(0, months);
   return { start: addMonths(anchor, months), end: addMonths(anchor, months + 1) };
 }
 
+/** Time left for a renewal payment to arrive before a paid plan stops. */
+const RENEWAL_GRACE_MS = 3 * 86_400_000;
+
 /**
- * The shop's subscription as it stands today. A subscription cancelled by its owner falls back to the
- * free plan the first time it is read after the end of the paid period.
+ * The shop's subscription as it stands today. It falls back to the free plan the first time it is read
+ * after the end of the paid period: at once when its owner cancelled it, after a few days when the
+ * renewal was not paid. A payment that renews the plan must move `currentPeriodEnd` forward.
  */
 export async function getSubscription(
   businessId: string,
 ): Promise<(Subscription & { plan: SubscriptionPlan }) | null> {
   const subscription = await prisma.subscription.findUnique({ where: { businessId }, include: { plan: true } });
-  if (!subscription?.cancelAtPeriodEnd || subscription.currentPeriodEnd > new Date()) return subscription;
+  if (!subscription) return null;
+  const isPaid = subscription.plan.priceMonthly > 0 || subscription.plan.priceYearly > 0;
+  if (!isPaid && !subscription.cancelAtPeriodEnd) return subscription;
+  const grace = subscription.cancelAtPeriodEnd ? 0 : RENEWAL_GRACE_MS;
+  if (subscription.currentPeriodEnd.getTime() + grace > Date.now()) return subscription;
 
   const free = await prisma.subscriptionPlan.findUnique({ where: { code: "FREE" } });
   if (!free) return subscription;
   const start = subscription.currentPeriodEnd;
   await prisma.subscription.updateMany({
-    where: { id: subscription.id, cancelAtPeriodEnd: true },
+    // Only if nothing changed meanwhile: a renewal may have just been recorded.
+    where: { id: subscription.id, planId: subscription.planId, currentPeriodEnd: subscription.currentPeriodEnd },
     data: {
       planId: free.id,
       status: "ACTIVE",
@@ -74,16 +83,19 @@ export async function getSubscription(
 
 /**
  * Counts orders created in the current quota month and compares them with the plan limit.
- * The count is always derived from the database — never cached in a counter column.
+ * The count is always derived from the database — never cached in a counter column. Deleted orders
+ * still count, otherwise deleting them would lift the limit.
  */
 export async function getUsage(businessId: string): Promise<UsageSnapshot> {
   const subscription = await getSubscription(businessId);
   const { start, end } = currentPeriod(subscription);
-  const [ordersThisPeriod, membersCount] = await Promise.all([
+  const [orders, deletedOrders, membersCount] = await Promise.all([
     prisma.order.count({ where: { businessId, createdAt: { gte: start, lt: end } } }),
+    prisma.deletedOrder.count({ where: { businessId, orderCreatedAt: { gte: start, lt: end } } }),
     prisma.businessMember.count({ where: { businessId, isActive: true } }),
   ]);
 
+  const ordersThisPeriod = orders + deletedOrders;
   const orderLimit = subscription?.plan.orderLimit ?? 50;
   const memberLimit = subscription?.plan.memberLimit ?? 1;
   const remaining = isUnlimited(orderLimit) ? null : Math.max(0, orderLimit - ordersThisPeriod);

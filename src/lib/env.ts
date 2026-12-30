@@ -45,6 +45,8 @@ const envSchema = z.object({
   PAYMENT_PROVIDER: z.string().optional().default("TEST"),
   PAYMENT_API_KEY: z.string().optional().default(""),
   PAYMENT_WEBHOOK_SECRET: z.string().optional().default(""),
+  /** "true" lets a production server give paid plans without a payment (demonstrations only). */
+  ALLOW_TEST_BILLING: z.string().optional().default(""),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -69,4 +71,5 @@ export const integrations = {
 } as const;
 
 export const isProd = env.NODE_ENV === "production";
+export const allowTestBilling = env.ALLOW_TEST_BILLING === "true";
 export const appUrl = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");

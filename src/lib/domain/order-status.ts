@@ -57,7 +57,8 @@ export const SHIPMENT_STATUS_META: Record<ShipmentStatus, { label: string; tone:
 /**
  * Allowed status transitions. Enforced server-side; the UI only offers valid targets.
  * Cancellation is allowed from any pre-shipment state; post-shipment states follow the
- * delivery lifecycle and can end in DELIVERED, RETURNED or FAILED_DELIVERY.
+ * delivery lifecycle and can end in DELIVERED, RETURNED or FAILED_DELIVERY. A delivered order can
+ * still come back as a return, or have a delivery recorded by mistake undone (see isCorrection).
  */
 const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   NEW: ["PENDING_CONFIRMATION", "CONFIRMED", "CANCELLED"],
@@ -68,7 +69,7 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   SHIPPED: ["IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "RETURNED", "FAILED_DELIVERY"],
   IN_TRANSIT: ["OUT_FOR_DELIVERY", "DELIVERED", "RETURNED", "FAILED_DELIVERY"],
   OUT_FOR_DELIVERY: ["DELIVERED", "RETURNED", "FAILED_DELIVERY", "IN_TRANSIT"],
-  DELIVERED: [],
+  DELIVERED: ["RETURNED", "OUT_FOR_DELIVERY"],
   RETURNED: ["READY_FOR_SHIPMENT"],
   FAILED_DELIVERY: ["OUT_FOR_DELIVERY", "RETURNED", "CANCELLED"],
 };
@@ -76,6 +77,11 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 export function canTransition(from: OrderStatus, to: OrderStatus): boolean {
   if (from === to) return false;
   return TRANSITIONS[from].includes(to);
+}
+
+/** Undoing a delivery recorded by mistake: needs the `orders:correct` permission and a reason. */
+export function isCorrection(from: OrderStatus, to: OrderStatus): boolean {
+  return from === "DELIVERED" && to === "OUT_FOR_DELIVERY";
 }
 
 export function nextStatuses(from: OrderStatus): OrderStatus[] {

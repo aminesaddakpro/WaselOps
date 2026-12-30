@@ -126,7 +126,7 @@ describe("order lifecycle", () => {
       data: baseData({ status: "CONFIRMED" }),
     });
 
-    for (const status of ["READY_FOR_SHIPMENT", "SHIPPED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "RETURNED"] as const) {
+    for (const status of ["READY_FOR_SHIPMENT", "SHIPPED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "RETURNED"] as const) {
       await changeOrderStatus({
         businessId: fx.business.id,
         orderId: order.id,

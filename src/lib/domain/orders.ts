@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { logActivity, nextOrderReference, notifyBusinessMembers } from "@/lib/domain/records";
 import {
   canTransition,
+  isCorrection,
   CONFIRMATION_META,
   CREATABLE_STATUSES,
   isEditable,
@@ -324,6 +325,8 @@ type StatusChange = {
   actorId: string;
   actorName: string;
   note?: string;
+  /** The actor may undo a delivery recorded by mistake (`orders:correct`). */
+  allowCorrection?: boolean;
 };
 
 /**
@@ -349,6 +352,15 @@ export async function applyOrderStatus(tx: Tx, input: StatusChange & { carrierUp
       `Transition invalide : ${ORDER_STATUS_META[current.status].label} vers ${ORDER_STATUS_META[toStatus].label}.`,
       "INVALID_TRANSITION",
     );
+  }
+
+  const correction = isCorrection(current.status, toStatus);
+  if (correction && !input.allowCorrection) {
+    throw new OrderError("Seuls le propriétaire et les administrateurs peuvent annuler une livraison.", "FORBIDDEN");
+  }
+  if (correction && !note?.trim()) throw new OrderError("Indiquez pourquoi la livraison est annulée.", "NOTE_REQUIRED");
+  if (current.status === "DELIVERED" && current.codRemittanceId) {
+    throw new OrderError("Cette commande fait partie d'un versement transporteur : annulez d'abord le versement.", "LOCKED");
   }
 
   const now = new Date();
@@ -412,9 +424,21 @@ export async function applyOrderStatus(tx: Tx, input: StatusChange & { carrierUp
     default:
       break;
   }
+  if (correction) {
+    // The delivery never happened: neither did its cash, nor its price.
+    data.deliveredAt = null;
+    data.codCollectedAt = null;
+    data.codCollectedAmount = 0;
+    if (current.deliveryCost !== null && carrier?.deliveryCost) {
+      data.deliveryCost = current.deliveryCost > carrier.deliveryCost ? current.deliveryCost - carrier.deliveryCost : null;
+    }
+  }
 
-  // Conditional on the status we just read: of two simultaneous changes, one wins, one is refused.
-  const { count } = await tx.order.updateMany({ where: { id: orderId, businessId, status: current.status }, data });
+  // Conditional on what we just read: of two simultaneous changes, one wins, one is refused.
+  const { count } = await tx.order.updateMany({
+    where: { id: orderId, businessId, status: current.status, codRemittanceId: current.codRemittanceId },
+    data,
+  });
   if (count === 0) throw new OrderError("La commande vient d'être modifiée. Rechargez la page.", "CONFLICT");
 
   const ref = { businessId, orderId, reference: current.reference, actorId, actorName };
@@ -438,7 +462,7 @@ export async function applyOrderStatus(tx: Tx, input: StatusChange & { carrierUp
     },
   });
 
-  if (!input.carrierUpdate) await projectOntoShipment(tx, businessId, orderId, toStatus);
+  if (!input.carrierUpdate) await projectOntoShipment(tx, businessId, orderId, current.status, toStatus);
 
   await logActivity(tx, {
     businessId,
@@ -465,11 +489,12 @@ export async function applyOrderStatus(tx: Tx, input: StatusChange & { carrierUp
 }
 
 /** Keep the open shipment in step when the seller moves the order by hand. */
-async function projectOntoShipment(tx: Tx, businessId: string, orderId: string, toStatus: OrderStatus) {
+async function projectOntoShipment(tx: Tx, businessId: string, orderId: string, fromStatus: OrderStatus, toStatus: OrderStatus) {
   const status = toStatus === "READY_FOR_SHIPMENT" ? null : shipmentStatusForOrder(toStatus);
   if (!status) return;
   const shipment = await tx.shipment.findFirst({
-    where: { orderId, businessId, status: { notIn: ["CANCELLED", "RETURNED", "DELIVERED"] } },
+    // Leaving "delivered" reopens the parcel that was delivered.
+    where: { orderId, businessId, status: { notIn: fromStatus === "DELIVERED" ? ["CANCELLED", "RETURNED"] : ["CANCELLED", "RETURNED", "DELIVERED"] } },
     orderBy: { createdAt: "desc" },
     select: { id: true, status: true },
   });
@@ -608,7 +633,7 @@ export async function deleteOrder(input: { businessId: string; orderId: string; 
   await prisma.$transaction(async (tx) => {
     const order = await tx.order.findFirst({
       where: { id: input.orderId, businessId: input.businessId },
-      select: { id: true, reference: true, status: true, codRemittanceId: true },
+      select: { id: true, reference: true, status: true, codRemittanceId: true, createdAt: true },
     });
     if (!order) throw new OrderError("Commande introuvable.", "NOT_FOUND");
     if (order.codRemittanceId) {
@@ -625,6 +650,10 @@ export async function deleteOrder(input: { businessId: string; orderId: string; 
     }
     await tx.confirmationAttempt.deleteMany({ where: { orderId: order.id, businessId: input.businessId } });
     await tx.order.delete({ where: { id: order.id } });
+    // Keeps the order in the monthly quota: deleting must not give room for new ones.
+    await tx.deletedOrder.create({
+      data: { businessId: input.businessId, reference: order.reference, orderCreatedAt: order.createdAt },
+    });
     await logActivity(tx, {
       businessId: input.businessId,
       actorId: input.actorId,

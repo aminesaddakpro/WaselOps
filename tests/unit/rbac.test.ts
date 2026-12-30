@@ -38,6 +38,13 @@ describe("RBAC", () => {
     expect(roleHasPermission("ORDER_MANAGER", "team:manage")).toBe(false);
   });
 
+  it("lets only the owner and administrators undo a delivery", () => {
+    expect(["OWNER", "ADMIN", "ORDER_MANAGER", "CONFIRMATION_AGENT", "FINANCIAL_ANALYST"].filter((r) => roleHasPermission(r as Role, "orders:correct"))).toEqual([
+      "OWNER",
+      "ADMIN",
+    ]);
+  });
+
   it("never assigns OWNER through the invitation flow", () => {
     expect(ASSIGNABLE_ROLES).not.toContain("OWNER");
   });
